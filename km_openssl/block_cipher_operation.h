@@ -85,6 +85,8 @@ class BlockCipherEvpOperation : public Operation {
                              Buffer* output) override;
     keymaster_error_t Abort() override;
 
+    bool SupportsAssociatedData() const override { return block_mode_ == KM_MODE_GCM; }
+
   protected:
     virtual int evp_encrypt_mode() = 0;
 

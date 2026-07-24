@@ -79,6 +79,12 @@ std::string GetVerifiedBootState();
 std::string GetBootloaderState();
 
 /**
+ * Retrieves and parses the verified boot public key digest from properties. Returns nullopt if
+ * the property is unavailable or is not a binary string.
+ */
+std::optional<std::vector<uint8_t>> GetVbmetaPublicKeyDigest();
+
+/**
  * Parses the given verified boot metadata digest. Returns nullopt if the value is not a binary
  * string.
  */
