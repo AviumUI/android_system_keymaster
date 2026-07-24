@@ -45,6 +45,7 @@ constexpr char kVendorPatchlevelProp[] = "ro.vendor.build.security_patch";
 constexpr char kPatchlevelRegex[] = "^([0-9]{4})-([0-9]{2})-([0-9]{2})$";
 constexpr char kVerifiedBootStateProp[] = "ro.boot.verifiedbootstate";
 constexpr char kVbmetaDeviceStateProp[] = "ro.boot.vbmeta.device_state";
+constexpr char kVbmetaPublicKeyDigestProp[] = "ro.boot.vbmeta.public_key_digest";
 constexpr char kVbmetaDigestProp[] = "ro.boot.vbmeta.digest";
 constexpr size_t kYearMatch = 1;
 constexpr size_t kMonthMatch = 2;
@@ -261,6 +262,15 @@ std::optional<std::vector<uint8_t>> GetVbmetaDigest() {
         kVbmetaDigestProp,
         /*default_value=*/"0000000000000000000000000000000000000000000000000000000000000000");
     return GetVbmetaDigest(vbmeta_string);
+}
+
+std::optional<std::vector<uint8_t>> GetVbmetaPublicKeyDigest() {
+    // Unlike ro.boot.vbmeta.digest, this property is not guaranteed to be supplied by every
+    // bootloader. Do not manufacture a zero value here; the PureSoft TEE context has a stable
+    // deterministic fallback when it is absent.
+    auto key_digest = android::base::GetProperty(kVbmetaPublicKeyDigestProp, "");
+    if (key_digest.empty()) return std::nullopt;
+    return GetVbmetaDigest(key_digest);
 }
 
 }  // namespace keymaster

@@ -98,6 +98,8 @@ class PureSoftKeymasterContext : public KeymasterContext,
                                           std::string_view bootloader_state,
                                           const std::vector<uint8_t>& vbmeta_digest) override;
 
+    keymaster_error_t SetVerifiedBootKey(const std::vector<uint8_t>& verified_boot_key);
+
     keymaster_error_t SetVendorPatchlevel(uint32_t vendor_patchlevel) override;
 
     keymaster_error_t SetBootPatchlevel(uint32_t boot_patchlevel) override;
@@ -147,7 +149,10 @@ class PureSoftKeymasterContext : public KeymasterContext,
     uint32_t os_patchlevel_;
     std::optional<std::string> bootloader_state_;
     std::optional<std::string> verified_boot_state_;
+    std::optional<std::vector<uint8_t>> verified_boot_key_;
     std::optional<std::vector<uint8_t>> vbmeta_digest_;
+    std::optional<std::vector<uint8_t>> verified_boot_hash_;
+    VerifiedBootParams verified_boot_params_{};
     std::optional<uint32_t> vendor_patchlevel_;
     std::optional<uint32_t> boot_patchlevel_;
     std::optional<std::vector<uint8_t>> module_hash_;
