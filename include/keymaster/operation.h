@@ -104,6 +104,11 @@ class Operation {
 
     keymaster_purpose_t purpose() const { return purpose_; }
 
+    // ASSOCIATED_DATA is meaningful only for AEAD operations.  Most operation
+    // implementations ignore unknown additional parameters, so the common
+    // dispatcher uses this capability to avoid silently accepting updateAad().
+    virtual bool SupportsAssociatedData() const { return false; }
+
     void set_key_id(uint64_t key_id) { key_id_ = key_id; }
     uint64_t key_id() const { return key_id_; }
     void set_secure_deletion_slot(uint32_t secure_deletion_slot) {

@@ -653,6 +653,13 @@ void AndroidKeymaster::UpdateOperation(const UpdateOperationRequest& request,
     Operation* operation = operation_table_->Find(request.op_handle);
     if (operation == nullptr) return;
 
+    if (request.additional_params.Contains(TAG_ASSOCIATED_DATA) &&
+        !operation->SupportsAssociatedData()) {
+        response->error = KM_ERROR_INVALID_ARGUMENT;
+        operation_table_->Delete(request.op_handle);
+        return;
+    }
+
     Buffer* confirmation_verifier_buffer = operation->get_confirmation_verifier_buffer();
     if (confirmation_verifier_buffer != nullptr) {
         size_t input_num_bytes = request.input.available_read();

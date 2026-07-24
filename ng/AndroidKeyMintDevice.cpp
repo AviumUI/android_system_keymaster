@@ -215,6 +215,9 @@ void addClientAndAppData(const std::vector<uint8_t>& appId, const std::vector<ui
 constexpr size_t kOperationTableSize = 16;
 
 AndroidKeyMintDevice::AndroidKeyMintDevice(SecurityLevel securityLevel)
+    : AndroidKeyMintDevice(securityLevel, PureSoftBootMode::USE_SYSTEM_STATE) {}
+
+AndroidKeyMintDevice::AndroidKeyMintDevice(SecurityLevel securityLevel, PureSoftBootMode bootMode)
     : impl_(new(std::nothrow)::keymaster::AndroidKeymaster(
           [&]() -> auto {
               auto context = new (std::nothrow) PureSoftKeymasterContext(
@@ -229,8 +232,19 @@ AndroidKeyMintDevice::AndroidKeyMintDevice(SecurityLevel securityLevel)
               context->SetBootPatchlevel(GetOsPatchlevel() * 100 + 1);
               auto digest = ::keymaster::GetVbmetaDigest();
               if (digest) {
-                  std::string bootState = ::keymaster::GetVerifiedBootState();
-                  std::string bootloaderState = ::keymaster::GetBootloaderState();
+                  const bool forceVerifiedLocked =
+                          bootMode == PureSoftBootMode::VERIFIED_LOCKED;
+                  std::string bootState = forceVerifiedLocked
+                          ? "green"
+                          : ::keymaster::GetVerifiedBootState();
+                  std::string bootloaderState = forceVerifiedLocked
+                          ? "locked"
+                          : ::keymaster::GetBootloaderState();
+                  if (securityLevel == SecurityLevel::TRUSTED_ENVIRONMENT) {
+                      if (auto bootKey = ::keymaster::GetVbmetaPublicKeyDigest()) {
+                          (void)context->SetVerifiedBootKey(*bootKey);
+                      }
+                  }
                   context->SetVerifiedBootInfo(bootState, bootloaderState, *digest);
               } else {
                   LOG(ERROR) << "Unable to read vb_meta digest";
@@ -505,6 +519,11 @@ ScopedAStatus AndroidKeyMintDevice::setAdditionalAttestationInfo(const vector<Ke
     } else {
         return ScopedAStatus::ok();
     }
+}
+
+std::shared_ptr<IKeyMintDevice> CreateKeyMintDevice(SecurityLevel securityLevel,
+                                                    PureSoftBootMode bootMode) {
+    return ndk::SharedRefBase::make<AndroidKeyMintDevice>(securityLevel, bootMode);
 }
 
 std::shared_ptr<IKeyMintDevice> CreateKeyMintDevice(SecurityLevel securityLevel) {

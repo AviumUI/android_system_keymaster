@@ -33,9 +33,15 @@ using std::vector;
 
 using secureclock::TimeStampToken;
 
+enum class PureSoftBootMode {
+    USE_SYSTEM_STATE,
+    VERIFIED_LOCKED,
+};
+
 class AndroidKeyMintDevice : public BnKeyMintDevice {
   public:
     explicit AndroidKeyMintDevice(SecurityLevel securityLevel);
+    AndroidKeyMintDevice(SecurityLevel securityLevel, PureSoftBootMode bootMode);
     virtual ~AndroidKeyMintDevice();
 
     ScopedAStatus getHardwareInfo(KeyMintHardwareInfo* info) override;
@@ -98,5 +104,7 @@ class AndroidKeyMintDevice : public BnKeyMintDevice {
 };
 
 std::shared_ptr<IKeyMintDevice> CreateKeyMintDevice(SecurityLevel securityLevel);
+std::shared_ptr<IKeyMintDevice> CreateKeyMintDevice(SecurityLevel securityLevel,
+                                                    PureSoftBootMode bootMode);
 
 }  // namespace aidl::android::hardware::security::keymint
