@@ -16,6 +16,9 @@
 
 #define LOG_TAG "android.hardware.security.keymint-impl"
 #include <android-base/logging.h>
+#include <openssl/sha.h>
+
+#include <algorithm>
 
 #include "AndroidKeyMintDevice.h"
 
@@ -218,6 +221,11 @@ AndroidKeyMintDevice::AndroidKeyMintDevice(SecurityLevel securityLevel)
     : AndroidKeyMintDevice(securityLevel, PureSoftBootMode::USE_SYSTEM_STATE) {}
 
 AndroidKeyMintDevice::AndroidKeyMintDevice(SecurityLevel securityLevel, PureSoftBootMode bootMode)
+    : AndroidKeyMintDevice(securityLevel, bootMode, {}, {}) {}
+
+AndroidKeyMintDevice::AndroidKeyMintDevice(SecurityLevel securityLevel, PureSoftBootMode bootMode,
+                                           const vector<uint8_t>& fallbackVerifiedBootKey,
+                                           const vector<uint8_t>& fallbackVerifiedBootHash)
     : impl_(new(std::nothrow)::keymaster::AndroidKeymaster(
           [&]() -> auto {
               auto context = new (std::nothrow) PureSoftKeymasterContext(
@@ -231,18 +239,27 @@ AndroidKeyMintDevice::AndroidKeyMintDevice(SecurityLevel securityLevel, PureSoft
               // of the month as day field.
               context->SetBootPatchlevel(GetOsPatchlevel() * 100 + 1);
               auto digest = ::keymaster::GetVbmetaDigest();
-              if (digest) {
-                  const bool forceVerifiedLocked =
-                          bootMode == PureSoftBootMode::VERIFIED_LOCKED;
-                  std::string bootState = forceVerifiedLocked
-                          ? "green"
-                          : ::keymaster::GetVerifiedBootState();
-                  std::string bootloaderState = forceVerifiedLocked
-                          ? "locked"
-                          : ::keymaster::GetBootloaderState();
+              const auto isUsableDigest = [](const vector<uint8_t>& value) {
+                  return value.size() == SHA256_DIGEST_LENGTH &&
+                         !std::all_of(value.begin(), value.end(),
+                                      [](uint8_t byte) { return byte == 0; });
+              };
+              if ((!digest || !isUsableDigest(*digest)) &&
+                  isUsableDigest(fallbackVerifiedBootHash)) {
+                  digest = fallbackVerifiedBootHash;
+              }
+              if (digest && isUsableDigest(*digest)) {
+                  const bool forceVerifiedLocked = bootMode == PureSoftBootMode::VERIFIED_LOCKED;
+                  std::string bootState =
+                      forceVerifiedLocked ? "green" : ::keymaster::GetVerifiedBootState();
+                  std::string bootloaderState =
+                      forceVerifiedLocked ? "locked" : ::keymaster::GetBootloaderState();
                   if (securityLevel == SecurityLevel::TRUSTED_ENVIRONMENT) {
-                      if (auto bootKey = ::keymaster::GetVbmetaPublicKeyDigest()) {
+                      auto bootKey = ::keymaster::GetVbmetaPublicKeyDigest();
+                      if (bootKey && isUsableDigest(*bootKey)) {
                           (void)context->SetVerifiedBootKey(*bootKey);
+                      } else if (isUsableDigest(fallbackVerifiedBootKey)) {
+                          (void)context->SetVerifiedBootKey(fallbackVerifiedBootKey);
                       }
                   }
                   context->SetVerifiedBootInfo(bootState, bootloaderState, *digest);
@@ -524,6 +541,14 @@ ScopedAStatus AndroidKeyMintDevice::setAdditionalAttestationInfo(const vector<Ke
 std::shared_ptr<IKeyMintDevice> CreateKeyMintDevice(SecurityLevel securityLevel,
                                                     PureSoftBootMode bootMode) {
     return ndk::SharedRefBase::make<AndroidKeyMintDevice>(securityLevel, bootMode);
+}
+
+std::shared_ptr<IKeyMintDevice>
+CreateKeyMintDevice(SecurityLevel securityLevel, PureSoftBootMode bootMode,
+                    const vector<uint8_t>& fallbackVerifiedBootKey,
+                    const vector<uint8_t>& fallbackVerifiedBootHash) {
+    return ndk::SharedRefBase::make<AndroidKeyMintDevice>(
+        securityLevel, bootMode, fallbackVerifiedBootKey, fallbackVerifiedBootHash);
 }
 
 std::shared_ptr<IKeyMintDevice> CreateKeyMintDevice(SecurityLevel securityLevel) {
