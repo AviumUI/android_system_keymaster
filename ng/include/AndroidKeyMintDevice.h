@@ -19,6 +19,7 @@
 #include <aidl/android/hardware/security/keymint/BnKeyMintDevice.h>
 #include <aidl/android/hardware/security/keymint/BnKeyMintOperation.h>
 #include <aidl/android/hardware/security/keymint/HardwareAuthToken.h>
+#include <keymaster/km_version.h>
 
 namespace keymaster {
 class AndroidKeymaster;
@@ -45,6 +46,10 @@ class AndroidKeyMintDevice : public BnKeyMintDevice {
     AndroidKeyMintDevice(SecurityLevel securityLevel, PureSoftBootMode bootMode,
                          const vector<uint8_t>& fallbackVerifiedBootKey,
                          const vector<uint8_t>& fallbackVerifiedBootHash);
+    AndroidKeyMintDevice(SecurityLevel securityLevel, PureSoftBootMode bootMode,
+                         const vector<uint8_t>& fallbackVerifiedBootKey,
+                         const vector<uint8_t>& fallbackVerifiedBootHash,
+                         ::keymaster::KmVersion keyMintVersion);
     virtual ~AndroidKeyMintDevice();
 
     ScopedAStatus getHardwareInfo(KeyMintHardwareInfo* info) override;
@@ -113,5 +118,10 @@ std::shared_ptr<IKeyMintDevice>
 CreateKeyMintDevice(SecurityLevel securityLevel, PureSoftBootMode bootMode,
                     const vector<uint8_t>& fallbackVerifiedBootKey,
                     const vector<uint8_t>& fallbackVerifiedBootHash);
+std::shared_ptr<IKeyMintDevice> CreateKeyMintDevice(SecurityLevel securityLevel,
+                                                    PureSoftBootMode bootMode,
+                                                    const vector<uint8_t>& fallbackVerifiedBootKey,
+                                                    const vector<uint8_t>& fallbackVerifiedBootHash,
+                                                    ::keymaster::KmVersion keyMintVersion);
 
 }  // namespace aidl::android::hardware::security::keymint
