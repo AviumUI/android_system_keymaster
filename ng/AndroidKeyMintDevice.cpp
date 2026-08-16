@@ -226,10 +226,17 @@ AndroidKeyMintDevice::AndroidKeyMintDevice(SecurityLevel securityLevel, PureSoft
 AndroidKeyMintDevice::AndroidKeyMintDevice(SecurityLevel securityLevel, PureSoftBootMode bootMode,
                                            const vector<uint8_t>& fallbackVerifiedBootKey,
                                            const vector<uint8_t>& fallbackVerifiedBootHash)
+    : AndroidKeyMintDevice(securityLevel, bootMode, fallbackVerifiedBootKey,
+                           fallbackVerifiedBootHash, KmVersion::KEYMINT_4) {}
+
+AndroidKeyMintDevice::AndroidKeyMintDevice(SecurityLevel securityLevel, PureSoftBootMode bootMode,
+                                           const vector<uint8_t>& fallbackVerifiedBootKey,
+                                           const vector<uint8_t>& fallbackVerifiedBootHash,
+                                           KmVersion keyMintVersion)
     : impl_(new(std::nothrow)::keymaster::AndroidKeymaster(
           [&]() -> auto {
               auto context = new (std::nothrow) PureSoftKeymasterContext(
-                  KmVersion::KEYMINT_4, static_cast<keymaster_security_level_t>(securityLevel));
+                  keyMintVersion, static_cast<keymaster_security_level_t>(securityLevel));
               context->SetSystemVersion(::keymaster::GetOsVersion(),
                                         ::keymaster::GetOsPatchlevel());
               context->SetVendorPatchlevel(::keymaster::GetVendorPatchlevel());
@@ -549,6 +556,15 @@ CreateKeyMintDevice(SecurityLevel securityLevel, PureSoftBootMode bootMode,
                     const vector<uint8_t>& fallbackVerifiedBootHash) {
     return ndk::SharedRefBase::make<AndroidKeyMintDevice>(
         securityLevel, bootMode, fallbackVerifiedBootKey, fallbackVerifiedBootHash);
+}
+
+std::shared_ptr<IKeyMintDevice> CreateKeyMintDevice(SecurityLevel securityLevel,
+                                                    PureSoftBootMode bootMode,
+                                                    const vector<uint8_t>& fallbackVerifiedBootKey,
+                                                    const vector<uint8_t>& fallbackVerifiedBootHash,
+                                                    KmVersion keyMintVersion) {
+    return ndk::SharedRefBase::make<AndroidKeyMintDevice>(
+        securityLevel, bootMode, fallbackVerifiedBootKey, fallbackVerifiedBootHash, keyMintVersion);
 }
 
 std::shared_ptr<IKeyMintDevice> CreateKeyMintDevice(SecurityLevel securityLevel) {
