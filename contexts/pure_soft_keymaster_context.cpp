@@ -113,7 +113,8 @@ PureSoftKeymasterContext::SetVerifiedBootInfo(std::string_view boot_state,
     vbmeta_digest_ = vbmeta_digest;
 
     const bool vbmeta_digest_usable =
-        vbmeta_digest.size() == SHA256_DIGEST_LENGTH &&
+        (vbmeta_digest.size() == SHA256_DIGEST_LENGTH ||
+         vbmeta_digest.size() == SHA512_DIGEST_LENGTH) &&
         !std::all_of(vbmeta_digest.begin(), vbmeta_digest.end(), [](uint8_t b) { return b == 0; });
     if (vbmeta_digest_usable) {
         verified_boot_hash_ = vbmeta_digest;
