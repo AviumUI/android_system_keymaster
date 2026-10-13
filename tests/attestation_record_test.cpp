@@ -19,6 +19,7 @@
 #include <cppbor_parse.h>
 #include <gtest/gtest.h>
 
+#include <keymaster/contexts/pure_soft_keymaster_context.h>
 #include <keymaster/contexts/soft_attestation_context.h>
 #include <keymaster/keymaster_context.h>
 #include <keymaster/km_openssl/attestation_record.h>
@@ -378,3 +379,33 @@ TEST(UnknownTagTest, Simple) {
 
 }  // namespace test
 }  // namespace keymaster
+
+namespace keymaster::test {
+TEST(AttestationBootIdentity, PureSoftPreservesSha512HashAndStableConfiguration) {
+    const std::vector<uint8_t> key(32, 0x11), hash(64, 0x22);
+    PureSoftKeymasterContext context(KmVersion::KEYMINT_4, KM_SECURITY_LEVEL_TRUSTED_ENVIRONMENT);
+    ASSERT_EQ(KM_ERROR_OK, context.SetVerifiedBootKey(key));
+    ASSERT_EQ(KM_ERROR_OK, context.SetVerifiedBootInfo("green", "locked", hash));
+    keymaster_error_t error;
+    const auto* params = context.GetVerifiedBootParams(&error);
+    ASSERT_EQ(KM_ERROR_OK, error);
+    ASSERT_NE(nullptr, params);
+    EXPECT_EQ(64u, params->verified_boot_hash.data_length);
+    EXPECT_EQ(0, memcmp(hash.data(), params->verified_boot_hash.data, hash.size()));
+    EXPECT_TRUE(params->device_locked);
+    EXPECT_EQ(KM_VERIFIED_BOOT_VERIFIED, params->verified_boot_state);
+    EXPECT_EQ(KM_ERROR_OK, context.SetVerifiedBootInfo("green", "locked", hash));
+    EXPECT_EQ(KM_ERROR_INVALID_ARGUMENT,
+              context.SetVerifiedBootInfo("green", "locked", std::vector<uint8_t>(64, 0x33)));
+    PureSoftKeymasterContext restored(KmVersion::KEYMINT_4, KM_SECURITY_LEVEL_TRUSTED_ENVIRONMENT);
+    ASSERT_EQ(KM_ERROR_OK, restored.SetVerifiedBootKey(key));
+    ASSERT_EQ(KM_ERROR_OK, restored.SetVerifiedBootInfo("green", "locked", hash));
+    const auto* restored_params = restored.GetVerifiedBootParams(&error);
+    ASSERT_EQ(KM_ERROR_OK, error);
+    ASSERT_NE(nullptr, restored_params);
+    EXPECT_EQ(params->verified_boot_hash.data_length,
+              restored_params->verified_boot_hash.data_length);
+    EXPECT_EQ(0, memcmp(params->verified_boot_hash.data, restored_params->verified_boot_hash.data,
+                        hash.size()));
+}
+}  // namespace keymaster::test
