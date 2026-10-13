@@ -245,27 +245,37 @@ AndroidKeyMintDevice::AndroidKeyMintDevice(SecurityLevel securityLevel, PureSoft
               // The OS patch level only has a year and a month so we just add the 1st
               // of the month as day field.
               context->SetBootPatchlevel(GetOsPatchlevel() * 100 + 1);
-              auto digest = ::keymaster::GetVbmetaDigest();
+              const bool forceVerifiedLocked = bootMode == PureSoftBootMode::VERIFIED_LOCKED;
+              // The routed persona receives a resolved identity from keystore. Do not
+              // independently prefer boot properties over that shared snapshot.
+              auto digest = forceVerifiedLocked
+                                ? std::optional<vector<uint8_t>>(fallbackVerifiedBootHash)
+                                : ::keymaster::GetVbmetaDigest();
               const auto isUsableDigest = [](const vector<uint8_t>& value) {
-                  return value.size() == SHA256_DIGEST_LENGTH &&
+                  return (value.size() == SHA256_DIGEST_LENGTH ||
+                          value.size() == SHA512_DIGEST_LENGTH) &&
                          !std::all_of(value.begin(), value.end(),
                                       [](uint8_t byte) { return byte == 0; });
               };
-              if ((!digest || !isUsableDigest(*digest)) &&
+              if (!forceVerifiedLocked && (!digest || !isUsableDigest(*digest)) &&
                   isUsableDigest(fallbackVerifiedBootHash)) {
                   digest = fallbackVerifiedBootHash;
               }
               if (digest && isUsableDigest(*digest)) {
-                  const bool forceVerifiedLocked = bootMode == PureSoftBootMode::VERIFIED_LOCKED;
                   std::string bootState =
                       forceVerifiedLocked ? "green" : ::keymaster::GetVerifiedBootState();
                   std::string bootloaderState =
                       forceVerifiedLocked ? "locked" : ::keymaster::GetBootloaderState();
                   if (securityLevel == SecurityLevel::TRUSTED_ENVIRONMENT) {
-                      auto bootKey = ::keymaster::GetVbmetaPublicKeyDigest();
-                      if (bootKey && isUsableDigest(*bootKey)) {
+                      auto bootKey = forceVerifiedLocked
+                                         ? std::optional<vector<uint8_t>>(fallbackVerifiedBootKey)
+                                         : ::keymaster::GetVbmetaPublicKeyDigest();
+                      if (bootKey && bootKey->size() == SHA256_DIGEST_LENGTH &&
+                          isUsableDigest(*bootKey)) {
                           (void)context->SetVerifiedBootKey(*bootKey);
-                      } else if (isUsableDigest(fallbackVerifiedBootKey)) {
+                      } else if (!forceVerifiedLocked &&
+                                 fallbackVerifiedBootKey.size() == SHA256_DIGEST_LENGTH &&
+                                 isUsableDigest(fallbackVerifiedBootKey)) {
                           (void)context->SetVerifiedBootKey(fallbackVerifiedBootKey);
                       }
                   }
